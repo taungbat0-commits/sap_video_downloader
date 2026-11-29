@@ -6,13 +6,16 @@ import android.os.Looper
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.util.concurrent.Executors
 
-class YtDlpBridge(private val appContext: Context) {
+class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler {
     companion object {
         const val CHANNEL = "com.ngashein.dl/ytdlp"
+        const val PROGRESS_CHANNEL = "com.ngashein.dl/ytdlp_progress"
     }
 
     private val executor = Executors.newCachedThreadPool()
@@ -23,6 +26,17 @@ class YtDlpBridge(private val appContext: Context) {
 
     @Volatile
     private var ffmpegReady = false
+
+    @Volatile
+    private var progressSink: EventChannel.EventSink? = null
+
+    override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        progressSink = events
+    }
+
+    override fun onCancel(arguments: Any?) {
+        progressSink = null
+    }
 
     fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -35,6 +49,48 @@ class YtDlpBridge(private val appContext: Context) {
                 } else {
                     extractInfo(url, processId, result)
                 }
+            }
+            "downloadMedia" -> {
+                val url = call.argument<String>("url") ?: ""
+                val formatSelector = call.argument<String>("formatSelector") ?: ""
+                val title = call.argument<String>("title") ?: "video"
+                val ext = call.argument<String>("ext") ?: "mp4"
+                val isAudioOnly = call.argument<Boolean>("isAudioOnly") ?: false
+                val processId = call.argument<String>("processId") ?: "dl_${System.currentTimeMillis()}"
+                if (url.isBlank()) {
+                    result.error("INVALID_URL", "URL is required", null)
+                } else {
+                    downloadMedia(url, formatSelector, title, ext, isAudioOnly, processId, result)
+                }
+            }
+            "saveToPublicStorage" -> {
+                val sourcePath = call.argument<String>("sourcePath") ?: ""
+                val title = call.argument<String>("title") ?: "media"
+                val ext = call.argument<String>("ext") ?: "mp4"
+                val isAudio = call.argument<Boolean>("isAudio") ?: false
+                saveToPublicStorage(sourcePath, title, ext, isAudio, result)
+            }
+            "getTempDir" -> {
+                val dir = File(appContext.cacheDir, "sap_downloads").apply { mkdirs() }
+                result.success(dir.absolutePath)
+            }
+            "openFile" -> {
+                val uri = call.argument<String>("uri") ?: ""
+                val ext = call.argument<String>("ext") ?: "mp4"
+                val ok = MediaStorageHelper.openFile(appContext, uri, MediaStorageHelper.mimeForExt(ext))
+                result.success(ok)
+            }
+            "shareFile" -> {
+                val uri = call.argument<String>("uri") ?: ""
+                val ext = call.argument<String>("ext") ?: "mp4"
+                val title = call.argument<String>("title") ?: "Media"
+                val ok = MediaStorageHelper.shareFile(appContext, uri, MediaStorageHelper.mimeForExt(ext), title)
+                result.success(ok)
+            }
+            "deleteFile" -> {
+                val uri = call.argument<String>("uri") ?: ""
+                val ok = MediaStorageHelper.deleteFile(appContext, uri)
+                result.success(ok)
             }
             "cancelProcess" -> {
                 val processId = call.argument<String>("processId") ?: ""
@@ -104,6 +160,99 @@ class YtDlpBridge(private val appContext: Context) {
         }
     }
 
+    private fun downloadMedia(
+        url: String,
+        formatSelector: String,
+        title: String,
+        ext: String,
+        isAudioOnly: Boolean,
+        processId: String,
+        result: MethodChannel.Result
+    ) {
+        executor.execute {
+            val workDir = File(appContext.cacheDir, "ytdlp_work/$processId").apply { mkdirs() }
+            try {
+                ensureInitialized()
+                val outTemplate = File(workDir, "media.%(ext)s").absolutePath
+                val req = YoutubeDLRequest(url).apply {
+                    addOption("--no-playlist")
+                    addOption("--no-warnings")
+                    addOption("-o", outTemplate)
+                    if (formatSelector.isNotBlank()) {
+                        addOption("-f", formatSelector)
+                    }
+                    if (isAudioOnly) {
+                        addOption("-x")
+                        addOption("--audio-format", "mp3")
+                        addOption("--audio-quality", "0")
+                    } else {
+                        addOption("--merge-output-format", "mp4")
+                    }
+                }
+
+                YoutubeDL.getInstance().execute(req, processId) { progress, etaInSeconds, line ->
+                    mainHandler.post {
+                        progressSink?.success(
+                            mapOf(
+                                "processId" to processId,
+                                "progress" to progress.toDouble(),
+                                "eta" to etaInSeconds,
+                                "line" to line
+                            )
+                        )
+                    }
+                }
+
+                val outputFile = workDir.listFiles()
+                    ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
+                    ?.maxByOrNull { it.length() }
+                    ?: throw IllegalStateException("Download completed but output file was not found")
+
+                val finalExt = outputFile.extension.ifBlank { ext }
+                val saved = MediaStorageHelper.saveToPublicStorage(
+                    context = appContext,
+                    sourceFile = outputFile,
+                    desiredName = title,
+                    ext = finalExt,
+                    isAudio = isAudioOnly
+                )
+                postSuccess(result, saved)
+            } catch (e: Throwable) {
+                postError(result, "DOWNLOAD_FAILED", e.message ?: "Download failed")
+            } finally {
+                workDir.deleteRecursively()
+            }
+        }
+    }
+
+    private fun saveToPublicStorage(
+        sourcePath: String,
+        title: String,
+        ext: String,
+        isAudio: Boolean,
+        result: MethodChannel.Result
+    ) {
+        executor.execute {
+            try {
+                val src = File(sourcePath)
+                if (!src.exists()) {
+                    postError(result, "FILE_NOT_FOUND", "Temporary download file missing")
+                    return@execute
+                }
+                val saved = MediaStorageHelper.saveToPublicStorage(
+                    context = appContext,
+                    sourceFile = src,
+                    desiredName = title,
+                    ext = ext,
+                    isAudio = isAudio
+                )
+                postSuccess(result, saved)
+            } catch (e: Throwable) {
+                postError(result, "SAVE_FAILED", e.message ?: "Failed to save file")
+            }
+        }
+    }
+
     private fun postSuccess(result: MethodChannel.Result, data: Any?) {
         mainHandler.post { result.success(data) }
     }
@@ -113,6 +262,7 @@ class YtDlpBridge(private val appContext: Context) {
     }
 
     fun dispose() {
+        progressSink = null
         executor.shutdown()
     }
 }
