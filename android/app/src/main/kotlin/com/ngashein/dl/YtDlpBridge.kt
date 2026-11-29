@@ -193,9 +193,7 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
         executor.execute {
             try {
                 ensureInitialized()
-                val isYt = url.contains("youtube.com", true) || url.contains("youtu.be", true)
                 val req = YoutubeDLRequest(url).apply {
-                    if (isYt) addOption("--extractor-args", "youtube:player_client=android_vr,tv,web_safari")
                     addOption("--dump-single-json")
                     addOption("--no-playlist")
                     addOption("--no-warnings")
@@ -229,9 +227,7 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
             try {
                 ensureInitialized()
                 val outTemplate = File(workDir, "media.%(ext)s").absolutePath
-                val isYt = url.contains("youtube.com", true) || url.contains("youtu.be", true)
                 val req = YoutubeDLRequest(url).apply {
-                    if (isYt) addOption("--extractor-args", "youtube:player_client=android_vr,tv,web_safari")
                     addOption("--no-playlist")
                     addOption("--no-warnings")
                     addOption("--newline")

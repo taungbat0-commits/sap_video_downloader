@@ -1,3 +1,4 @@
+import 'package:sap_video_downloader/ui/widgets/vpn_notice_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sap_video_downloader/core/theme/app_theme.dart';
@@ -295,7 +296,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               const SizedBox(height: 16),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
+                child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _urlController,
+          builder: (_, v, __) => VpnNoticeBanner(url: v.text),
+        ),
+        Text(
                   'Supported Sources',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
