@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sap_video_downloader/core/theme/theme_controller.dart';
+import 'package:sap_video_downloader/ui/screens/home_screen.dart';
 import 'package:sap_video_downloader/ui/screens/settings_screen.dart';
 import 'package:sap_video_downloader/ui/widgets/app_header.dart';
 
@@ -18,11 +19,7 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      const _PlaceholderTab(
-        title: 'SAP Downloader',
-        subtitle: 'Paste a supported video link to begin',
-        icon: Icons.home_rounded,
-      ),
+      const HomeScreen(),
       const _PlaceholderTab(
         title: 'Downloads',
         subtitle: 'Active download tasks',
