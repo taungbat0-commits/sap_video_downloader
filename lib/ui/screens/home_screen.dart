@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sap_video_downloader/core/theme/app_theme.dart';
 import 'package:sap_video_downloader/core/utils/platform_detector.dart';
+import 'package:sap_video_downloader/data/engines/extraction_coordinator.dart';
+import 'package:sap_video_downloader/data/engines/extraction_engine.dart';
+import 'package:sap_video_downloader/data/models/media_info.dart';
 import 'package:sap_video_downloader/data/models/platform_info.dart';
+import 'package:sap_video_downloader/ui/screens/video_preview_screen.dart';
 import 'package:sap_video_downloader/ui/widgets/app_header.dart';
 import 'package:sap_video_downloader/ui/widgets/gradient_button.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final Future<void> Function(MediaInfo info, MediaFormat format)?
+      onDownloadRequested;
+
+  const HomeScreen({super.key, this.onDownloadRequested});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -15,10 +22,12 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final TextEditingController _urlController = TextEditingController();
+  final ExtractionCoordinator _coordinator = ExtractionCoordinator();
 
   String? _clipboardUrl;
   String? _dismissedUrl;
   String? _errorText;
+  String? _extractionError;
   PlatformInfo? _detectedPlatform;
   bool _isAnalyzing = false;
 
@@ -94,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
       _clipboardUrl = null;
       _errorText = null;
+      _extractionError = null;
       _updateDetection(url);
     });
   }
@@ -103,10 +113,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _urlController.clear();
       _detectedPlatform = null;
       _errorText = null;
+      _extractionError = null;
     });
   }
 
   Future<void> _onAnalyzePressed() async {
+    if (_isAnalyzing) return;
     FocusScope.of(context).unfocus();
     final info = PlatformDetector.detect(_urlController.text);
 
@@ -114,6 +126,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       setState(() {
         _detectedPlatform = null;
         _errorText = 'Please enter a valid http:// or https:// video URL';
+        _extractionError = null;
       });
       return;
     }
@@ -122,16 +135,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _urlController.text = info.normalizedUrl;
       _detectedPlatform = info;
       _errorText = null;
+      _extractionError = null;
       _isAnalyzing = true;
     });
 
-    await Future.delayed(const Duration(milliseconds: 250));
-    if (!mounted) return;
+    try {
+      final mediaInfo = await _coordinator.extract(info);
+      if (!mounted) return;
+      setState(() => _isAnalyzing = false);
 
-    setState(() => _isAnalyzing = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Detected ${info.name}: ${info.normalizedUrl}')),
-    );
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VideoPreviewScreen(
+            mediaInfo: mediaInfo,
+            onDownload: widget.onDownloadRequested,
+          ),
+        ),
+      );
+    } on ExtractionException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isAnalyzing = false;
+        _extractionError = e.message;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isAnalyzing = false;
+        _extractionError = 'Unexpected error: $e';
+      });
+    }
   }
 
   @override
@@ -196,6 +229,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         onChanged: (value) {
                           setState(() {
                             _errorText = null;
+                            _extractionError = null;
                             _updateDetection(value);
                           });
                         },
@@ -223,7 +257,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       Row(
                         children: [
                           OutlinedButton.icon(
-                            onPressed: _pasteFromClipboard,
+                            onPressed: _isAnalyzing ? null : _pasteFromClipboard,
                             icon: const Icon(Icons.content_paste_rounded, size: 18),
                             label: const Text('Paste'),
                             style: OutlinedButton.styleFrom(
@@ -239,7 +273,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           const SizedBox(width: 10),
                           Expanded(
                             child: GradientButton(
-                              label: 'Fetch Video',
+                              label: _isAnalyzing ? 'Analyzing...' : 'Fetch Video',
                               icon: Icons.search_rounded,
                               isLoading: _isAnalyzing,
                               onPressed: _onAnalyzePressed,
@@ -251,6 +285,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+              if (_extractionError != null) ...[
+                const SizedBox(height: 12),
+                _ErrorBanner(
+                  message: _extractionError!,
+                  onDismiss: () => setState(() => _extractionError = null),
+                ),
+              ],
               const SizedBox(height: 16),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4),
@@ -300,6 +341,46 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onDismiss;
+
+  const _ErrorBanner({required this.message, required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    final errorColor = Theme.of(context).colorScheme.error;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: errorColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: errorColor.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline_rounded, color: errorColor, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(fontSize: 13, color: errorColor),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            icon: Icon(Icons.close_rounded, size: 18, color: errorColor),
+            onPressed: onDismiss,
+          ),
+        ],
+      ),
     );
   }
 }
