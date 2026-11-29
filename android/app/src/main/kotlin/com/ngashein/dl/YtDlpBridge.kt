@@ -140,7 +140,7 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                     )
                 )
             } catch (e: Throwable) {
-                postError(result, "INIT_FAILED", e.message ?: "Failed to initialize yt-dlp")
+                postError(result, "INIT_FAILED", "${e.javaClass.simpleName}: ${e.message ?: "Failed to initialize yt-dlp"}")
             }
         }
     }
@@ -158,7 +158,7 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 val response = YoutubeDL.getInstance().execute(req, processId, null)
                 postSuccess(result, response.out)
             } catch (e: Throwable) {
-                postError(result, "EXTRACT_FAILED", e.message ?: "yt-dlp extraction failed")
+                postError(result, "EXTRACT_FAILED", "${e.javaClass.simpleName}: ${e.message ?: "yt-dlp extraction failed"}")
             }
         }
     }
@@ -221,7 +221,7 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 )
                 postSuccess(result, saved)
             } catch (e: Throwable) {
-                postError(result, "DOWNLOAD_FAILED", e.message ?: "Download failed")
+                postError(result, "DOWNLOAD_FAILED", "${e.javaClass.simpleName}: ${e.message ?: "Download failed"}")
             } finally {
                 workDir.deleteRecursively()
             }
