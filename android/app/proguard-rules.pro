@@ -18,3 +18,4 @@
 -dontwarn org.apache.commons.**
 -dontwarn org.tukaani.**
 -dontwarn java.nio.file.**
+-dontwarn com.google.android.play.core.**
