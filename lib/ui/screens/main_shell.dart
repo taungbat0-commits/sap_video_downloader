@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sap_video_downloader/core/theme/theme_controller.dart';
 import 'package:sap_video_downloader/core/utils/permission_service.dart';
 import 'package:sap_video_downloader/data/models/media_info.dart';
 import 'package:sap_video_downloader/data/services/download_manager.dart';
+import 'package:sap_video_downloader/data/services/engine_prefs.dart';
 import 'package:sap_video_downloader/data/services/history_controller.dart';
 import 'package:sap_video_downloader/ui/screens/downloads_screen.dart';
 import 'package:sap_video_downloader/ui/screens/history_screen.dart';
@@ -30,6 +32,7 @@ class _MainShellState extends State<MainShell> {
     _downloadManager = DownloadManager(
       onTaskCompleted: _historyController.addFromTask,
     );
+    unawaited(EnginePrefs.runAutoUpdateIfDue());
   }
 
   @override

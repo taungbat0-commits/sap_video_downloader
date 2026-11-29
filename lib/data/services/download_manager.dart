@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:sap_video_downloader/data/models/download_task.dart';
 import 'package:sap_video_downloader/data/models/media_info.dart';
+import 'package:sap_video_downloader/data/services/engine_prefs.dart';
 import 'package:sap_video_downloader/data/services/ytdlp_channel.dart';
 
 class DownloadManager extends ChangeNotifier {
+  static final _aria2Pct = RegExp(r'\((\d{1,3})%\)');
+  static final _aria2Spd = RegExp(r'DL:([^\s\]]+)');
   final List<DownloadTask> _tasks = [];
   final Map<String, http.Client> _httpClients = {};
   StreamSubscription<YtDlpProgressEvent>? _progressSub;
@@ -201,12 +204,14 @@ class DownloadManager extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final useAria2c = await EnginePrefs.getUseAria2c();
       final saved = await YtDlpChannel.downloadMedia(
         url: task.originalUrl,
         formatSelector: task.ytDlpFormatSelector ?? '',
         title: task.title,
         ext: task.ext,
         isAudioOnly: task.isAudioOnly,
+        useAria2c: useAria2c,
         processId: task.id,
       );
 
@@ -260,7 +265,18 @@ class DownloadManager extends ChangeNotifier {
       }
     } else if (event.line.trim().isNotEmpty) {
       final clean = event.line.trim();
-      task.statusDetail = clean.length > 48 ? '${clean.substring(0, 48)}...' : clean;
+      final m = _aria2Pct.firstMatch(clean);
+      if (m != null) {
+        task.status = DownloadStatus.downloading;
+        task.progress = ((int.tryParse(m.group(1) ?? '') ?? 0) / 100.0).clamp(0.0, 1.0);
+        if (task.totalBytes != null && task.totalBytes! > 0) {
+          task.downloadedBytes = (task.totalBytes! * task.progress).round();
+        }
+        final spd = _aria2Spd.firstMatch(clean)?.group(1);
+        task.statusDetail = spd != null ? 'aria2c • $spd/s' : null;
+      } else {
+        task.statusDetail = clean.length > 48 ? '${clean.substring(0, 48)}...' : clean;
+      }
     }
 
     if (event.etaSeconds >= 0) {

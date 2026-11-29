@@ -1,3 +1,4 @@
+import 'package:sap_video_downloader/ui/widgets/engine_settings_card.dart';
 import 'package:flutter/material.dart';
 import 'package:sap_video_downloader/core/theme/theme_controller.dart';
 import 'package:sap_video_downloader/data/services/ytdlp_channel.dart';
@@ -48,6 +49,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+      const EngineSettingsCard(),
+      const SizedBox(height: 12),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),

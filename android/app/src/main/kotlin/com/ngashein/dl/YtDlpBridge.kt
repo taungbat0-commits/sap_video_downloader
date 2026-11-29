@@ -1,8 +1,10 @@
 package com.ngashein.dl
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -28,6 +30,9 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
     private var ffmpegReady = false
 
     @Volatile
+    private var aria2cReady = false
+
+    @Volatile
     private var progressSink: EventChannel.EventSink? = null
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
@@ -41,6 +46,10 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
     fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "initEngine" -> initEngine(result)
+            "updateYtDlp" -> {
+                val channel = call.argument<String>("channel") ?: "nightly"
+                updateYtDlp(channel, result)
+            }
             "extractInfo" -> {
                 val url = call.argument<String>("url")
                 val processId = call.argument<String>("processId") ?: "extract_info"
@@ -56,11 +65,12 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 val title = call.argument<String>("title") ?: "video"
                 val ext = call.argument<String>("ext") ?: "mp4"
                 val isAudioOnly = call.argument<Boolean>("isAudioOnly") ?: false
+                val useAria2c = call.argument<Boolean>("useAria2c") ?: true
                 val processId = call.argument<String>("processId") ?: "dl_${System.currentTimeMillis()}"
                 if (url.isBlank()) {
                     result.error("INVALID_URL", "URL is required", null)
                 } else {
-                    downloadMedia(url, formatSelector, title, ext, isAudioOnly, processId, result)
+                    downloadMedia(url, formatSelector, title, ext, isAudioOnly, useAria2c, processId, result)
                 }
             }
             "saveToPublicStorage" -> {
@@ -71,7 +81,7 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 saveToPublicStorage(sourcePath, title, ext, isAudio, result)
             }
             "getSdkInt" -> {
-                result.success(android.os.Build.VERSION.SDK_INT)
+                result.success(Build.VERSION.SDK_INT)
             }
             "getTempDir" -> {
                 val dir = File(appContext.cacheDir, "sap_downloads").apply { mkdirs() }
@@ -119,28 +129,73 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
             } catch (_: Throwable) {
                 false
             }
+            aria2cReady = try {
+                Aria2c.getInstance().init(appContext)
+                true
+            } catch (_: Throwable) {
+                false
+            }
             isInitialized = true
         }
+    }
+
+    private fun readYtDlpVersion(): String {
+        val req = YoutubeDLRequest(emptyList()).apply {
+            addOption("--version")
+        }
+        return YoutubeDL.getInstance().execute(req).out.trim()
     }
 
     private fun initEngine(result: MethodChannel.Result) {
         executor.execute {
             try {
                 ensureInitialized()
-                val req = YoutubeDLRequest(emptyList()).apply {
-                    addOption("--version")
-                }
-                val ver = YoutubeDL.getInstance().execute(req).out.trim()
+                val ver = readYtDlpVersion()
                 postSuccess(
                     result,
                     mapOf(
                         "initialized" to true,
                         "ffmpegReady" to ffmpegReady,
+                        "aria2cReady" to aria2cReady,
                         "version" to ver
                     )
                 )
             } catch (e: Throwable) {
-                postError(result, "INIT_FAILED", "${e.javaClass.simpleName}: ${e.message ?: "Failed to initialize yt-dlp"}")
+                postError(
+                    result,
+                    "INIT_FAILED",
+                    "${e.javaClass.simpleName}: ${e.message ?: "Failed to initialize yt-dlp"}"
+                )
+            }
+        }
+    }
+
+    private fun updateYtDlp(channel: String, result: MethodChannel.Result) {
+        executor.execute {
+            try {
+                ensureInitialized()
+                val normalized = channel.lowercase()
+                val updateChannel = if (normalized == "stable") {
+                    YoutubeDL.UpdateChannel.STABLE
+                } else {
+                    YoutubeDL.UpdateChannel.NIGHTLY
+                }
+                val status = YoutubeDL.getInstance().updateYoutubeDL(appContext, updateChannel)
+                val ver = readYtDlpVersion()
+                postSuccess(
+                    result,
+                    mapOf(
+                        "status" to (status?.name ?: "FAILED"),
+                        "version" to ver,
+                        "channel" to normalized
+                    )
+                )
+            } catch (e: Throwable) {
+                postError(
+                    result,
+                    "UPDATE_FAILED",
+                    "${e.javaClass.simpleName}: ${e.message ?: "Failed to update yt-dlp"}"
+                )
             }
         }
     }
@@ -160,7 +215,11 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 val response = YoutubeDL.getInstance().execute(req, processId, null)
                 postSuccess(result, response.out)
             } catch (e: Throwable) {
-                postError(result, "EXTRACT_FAILED", "${e.javaClass.simpleName}: ${e.message ?: "yt-dlp extraction failed"}")
+                postError(
+                    result,
+                    "EXTRACT_FAILED",
+                    "${e.javaClass.simpleName}: ${e.message ?: "yt-dlp extraction failed"}"
+                )
             }
         }
     }
@@ -171,6 +230,7 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
         title: String,
         ext: String,
         isAudioOnly: Boolean,
+        useAria2c: Boolean,
         processId: String,
         result: MethodChannel.Result
     ) {
@@ -190,6 +250,16 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                     addOption("--socket-timeout", "20")
                     addOption("--concurrent-fragments", "4")
                     addOption("-o", outTemplate)
+
+                    if (useAria2c && aria2cReady) {
+                        addOption("--downloader", "libaria2c.so")
+                        addOption("--downloader", "dash,m3u8:native")
+                        addOption(
+                            "--downloader-args",
+                            "aria2c:--summary-interval=1 -x 8 -s 8 -k 1M --file-allocation=none"
+                        )
+                    }
+
                     if (formatSelector.isNotBlank()) {
                         addOption("-f", formatSelector)
                     }
@@ -216,7 +286,12 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 }
 
                 val outputFile = workDir.listFiles()
-                    ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
+                    ?.filter {
+                        it.isFile &&
+                            !it.name.endsWith(".part") &&
+                            !it.name.endsWith(".ytdl") &&
+                            !it.name.endsWith(".aria2")
+                    }
                     ?.maxByOrNull { it.length() }
                     ?: throw IllegalStateException("Download completed but output file was not found")
 
@@ -230,7 +305,11 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 )
                 postSuccess(result, saved)
             } catch (e: Throwable) {
-                postError(result, "DOWNLOAD_FAILED", "${e.javaClass.simpleName}: ${e.message ?: "Download failed"}")
+                postError(
+                    result,
+                    "DOWNLOAD_FAILED",
+                    "${e.javaClass.simpleName}: ${e.message ?: "Download failed"}"
+                )
             } finally {
                 workDir.deleteRecursively()
             }
