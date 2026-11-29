@@ -1,4 +1,4 @@
-package com.ngashein.sap_video_downloader
+package com.ngashein.dl
 
 import io.flutter.embedding.android.FlutterActivity
 
