@@ -5,6 +5,8 @@ import 'package:sap_video_downloader/data/models/media_info.dart';
 import 'package:sap_video_downloader/data/models/platform_info.dart';
 import 'package:sap_video_downloader/data/services/ytdlp_channel.dart';
 
+typedef _JsonMap = Map<String, dynamic>;
+
 class YtDlpEngine implements ExtractionEngine {
   @override
   String get name => 'yt-dlp';
@@ -19,7 +21,7 @@ class YtDlpEngine implements ExtractionEngine {
   Future<MediaInfo> extract(PlatformInfo platform) async {
     try {
       final rawJson = await YtDlpChannel.extractInfoJson(platform.normalizedUrl);
-      final Map<String, dynamic> data = jsonDecode(rawJson);
+      final _JsonMap data = jsonDecode(rawJson);
 
       if (data['has_drm'] == true) {
         throw const ExtractionException(
@@ -60,13 +62,18 @@ class YtDlpEngine implements ExtractionEngine {
     }
   }
 
-  List<MediaFormat> _parseFormats(Map<String, dynamic> data) {
-    final rawList = (data['formats'] as List<dynamic>? ?? [])
-        .whereType>()
-        .where((f) => f['has_drm'] != true)
-        .toList();
+  List<MediaFormat> _parseFormats(_JsonMap data) {
+    final List<_JsonMap> rawList = [];
+    final dynamic rawFormats = data['formats'];
+    if (rawFormats is List) {
+      for (final item in rawFormats) {
+        if (item is Map && item['has_drm'] != true) {
+          rawList.add(_JsonMap.from(item));
+        }
+      }
+    }
 
-    Map<String, dynamic>? bestAudio;
+    _JsonMap? bestAudio;
     double bestAbr = -1;
     for (final f in rawList) {
       final vcodec = (f['vcodec'] ?? 'none').toString();
@@ -156,7 +163,7 @@ class YtDlpEngine implements ExtractionEngine {
     return (next.fileSizeBytes ?? 0) > (current.fileSizeBytes ?? 0);
   }
 
-  int? _readSize(Map<String, dynamic>? format) {
+  int? _readSize(_JsonMap? format) {
     if (format == null) return null;
     final exact = format['filesize'];
     if (exact is num && exact > 0) return exact.toInt();

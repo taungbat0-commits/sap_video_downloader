@@ -52,10 +52,8 @@ class YtDlpChannel {
 
   static Future<EngineStatus> initEngine() async {
     try {
-      final result = await _channel.invokeMethod>(
-        'initEngine',
-      );
-      if (result == null) {
+      final dynamic raw = await _channel.invokeMethod('initEngine');
+      if (raw is! Map) {
         return const EngineStatus(
           initialized: false,
           ffmpegReady: false,
@@ -64,9 +62,9 @@ class YtDlpChannel {
         );
       }
       return EngineStatus(
-        initialized: result['initialized'] == true,
-        ffmpegReady: result['ffmpegReady'] == true,
-        version: (result['version'] ?? '').toString(),
+        initialized: raw['initialized'] == true,
+        ffmpegReady: raw['ffmpegReady'] == true,
+        version: (raw['version'] ?? '').toString(),
       );
     } on PlatformException catch (e) {
       return EngineStatus(
@@ -103,7 +101,7 @@ class YtDlpChannel {
     required bool isAudioOnly,
     required String processId,
   }) async {
-    final result = await _channel.invokeMethod>(
+    final dynamic raw = await _channel.invokeMethod(
       'downloadMedia',
       {
         'url': url,
@@ -114,13 +112,13 @@ class YtDlpChannel {
         'processId': processId,
       },
     );
-    if (result == null) {
+    if (raw is! Map) {
       throw PlatformException(
         code: 'EMPTY_RESULT',
         message: 'Native download returned empty result',
       );
     }
-    return SavedFileResult.fromMap(result);
+    return SavedFileResult.fromMap(raw);
   }
 
   static Future<SavedFileResult> saveToPublicStorage({
@@ -129,7 +127,7 @@ class YtDlpChannel {
     required String ext,
     required bool isAudio,
   }) async {
-    final result = await _channel.invokeMethod>(
+    final dynamic raw = await _channel.invokeMethod(
       'saveToPublicStorage',
       {
         'sourcePath': sourcePath,
@@ -138,13 +136,13 @@ class YtDlpChannel {
         'isAudio': isAudio,
       },
     );
-    if (result == null) {
+    if (raw is! Map) {
       throw PlatformException(
         code: 'SAVE_FAILED',
         message: 'Failed to save file to public storage',
       );
     }
-    return SavedFileResult.fromMap(result);
+    return SavedFileResult.fromMap(raw);
   }
 
   static Future<int> getAndroidSdkInt() async {
