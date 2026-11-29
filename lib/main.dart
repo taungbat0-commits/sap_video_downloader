@@ -1,4 +1,3 @@
-import 'package:sap_video_downloader/ui/widgets/shwe_header.dart';
 import 'package:flutter/material.dart';
 import 'package:sap_video_downloader/core/theme/app_theme.dart';
 import 'package:sap_video_downloader/core/theme/theme_controller.dart';
@@ -21,7 +20,14 @@ class SapDownloaderApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeController,
       builder: (context, mode, _) {
-        return const ShweHeader();
+        return MaterialApp(
+          title: 'SAP Downloader',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: mode,
+          home: MainShell(themeController: themeController),
+        );
       },
     );
   }

@@ -1,3 +1,4 @@
+import 'package:sap_video_downloader/ui/widgets/shwe_header.dart';
 import 'package:sap_video_downloader/ui/widgets/vpn_notice_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +9,6 @@ import 'package:sap_video_downloader/data/engines/extraction_engine.dart';
 import 'package:sap_video_downloader/data/models/media_info.dart';
 import 'package:sap_video_downloader/data/models/platform_info.dart';
 import 'package:sap_video_downloader/ui/screens/video_preview_screen.dart';
-import 'package:sap_video_downloader/ui/widgets/app_header.dart';
 import 'package:sap_video_downloader/ui/widgets/gradient_button.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -174,10 +174,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     return Column(
       children: [
-        const AppHeader(
-          title: 'SAP Downloader',
-          subtitle: 'Paste a supported video link to download',
-        ),
+        const ShweHeader(),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(16),
