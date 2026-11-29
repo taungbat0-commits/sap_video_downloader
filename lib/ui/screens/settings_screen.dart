@@ -1,11 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:sap_video_downloader/core/theme/theme_controller.dart';
+import 'package:sap_video_downloader/data/services/ytdlp_channel.dart';
 import 'package:sap_video_downloader/ui/widgets/app_header.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   final ThemeController themeController;
 
   const SettingsScreen({super.key, required this.themeController});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  EngineStatus? _status;
+  bool _checking = false;
+
+  Future<void> _checkEngine() async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    final status = await YtDlpChannel.initEngine();
+    if (!mounted) return;
+    setState(() {
+      _status = status;
+      _checking = false;
+    });
+  }
+
+  String _engineSubtitle() {
+    if (_checking) return 'Checking yt-dlp & FFmpeg...';
+    final s = _status;
+    if (s == null) return 'Tap to verify yt-dlp & FFmpeg engine';
+    if (!s.initialized) return 'Error: ${s.error ?? "Initialization failed"}';
+    final ff = s.ffmpegReady ? 'FFmpeg Ready' : 'FFmpeg Unavailable';
+    return 'yt-dlp ${s.version} • $ff';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -13,7 +42,7 @@ class SettingsScreen extends StatelessWidget {
       children: [
         const AppHeader(
           title: 'Settings',
-          subtitle: 'Appearance & storage preferences',
+          subtitle: 'Appearance & engine preferences',
         ),
         Expanded(
           child: ListView(
@@ -34,7 +63,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       ValueListenableBuilder<ThemeMode>(
-                        valueListenable: themeController,
+                        valueListenable: widget.themeController,
                         builder: (context, mode, _) {
                           return SizedBox(
                             width: double.infinity,
@@ -58,7 +87,7 @@ class SettingsScreen extends StatelessWidget {
                               ],
                               selected: {mode},
                               onSelectionChanged: (set) {
-                                themeController.setTheme(set.first);
+                                widget.themeController.setTheme(set.first);
                               },
                             ),
                           );
@@ -69,16 +98,30 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              const Card(
+              Card(
                 child: Column(
                   children: [
                     ListTile(
+                      leading: const Icon(Icons.memory_rounded),
+                      title: const Text('Extraction Engine'),
+                      subtitle: Text(_engineSubtitle()),
+                      trailing: _checking
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh_rounded),
+                      onTap: _checkEngine,
+                    ),
+                    const Divider(height: 1),
+                    const ListTile(
                       leading: Icon(Icons.folder_rounded),
                       title: Text('Download Location'),
                       subtitle: Text('Movies/Downloader'),
                     ),
-                    Divider(height: 1),
-                    ListTile(
+                    const Divider(height: 1),
+                    const ListTile(
                       leading: Icon(Icons.info_outline_rounded),
                       title: Text('SAP Downloader'),
                       subtitle: Text('v1.0.0 • Standalone Engine'),
