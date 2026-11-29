@@ -217,7 +217,7 @@ class YtDlpEngine implements ExtractionEngine {
         .map((l) => l.trim())
         .where((l) => l.isNotEmpty)
         .toList();
-    final msg = lines.isEmpty
+    final cleanMsg = lines.isEmpty
         ? 'Failed to extract video information.'
         : lines.lastWhere(
             (l) => l.contains('ERROR:') || l.contains('Exception') || l.length > 6,
@@ -225,7 +225,7 @@ class YtDlpEngine implements ExtractionEngine {
           );
     return ExtractionException(
       type: ExtractionFailureType.failed,
-      message: msg.length > 260 ? '${msg.substring(0, 260)}...' : msg,
+      message: cleanMsg.length > 260 ? '${cleanMsg.substring(0, 260)}...' : cleanMsg,
       engineName: 'yt-dlp',
     );
   }
