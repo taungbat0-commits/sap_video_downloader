@@ -83,21 +83,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           return SizedBox(
                             width: double.infinity,
                             child: SegmentedButton<ThemeMode>(
+                              showSelectedIcon: false,
+                              style: const ButtonStyle(
+                                visualDensity: VisualDensity.compact,
+                                padding: WidgetStatePropertyAll(
+                                  EdgeInsets.symmetric(horizontal: 6),
+                                ),
+                                textStyle: WidgetStatePropertyAll(
+                                  TextStyle(fontSize: 13),
+                                ),
+                              ),
                               segments: const [
                                 ButtonSegment(
                                   value: ThemeMode.system,
-                                  label: Text('System'),
-                                  icon: Icon(Icons.brightness_auto_rounded),
+                                  label: Text(
+                                    'System',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                  ),
+                                  icon: Icon(
+                                    Icons.brightness_auto_rounded,
+                                    size: 18,
+                                  ),
                                 ),
                                 ButtonSegment(
                                   value: ThemeMode.light,
-                                  label: Text('Light'),
-                                  icon: Icon(Icons.light_mode_rounded),
+                                  label: Text(
+                                    'Light',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                  ),
+                                  icon: Icon(
+                                    Icons.light_mode_rounded,
+                                    size: 18,
+                                  ),
                                 ),
                                 ButtonSegment(
                                   value: ThemeMode.dark,
-                                  label: Text('Dark'),
-                                  icon: Icon(Icons.dark_mode_rounded),
+                                  label: Text(
+                                    'Dark',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                  ),
+                                  icon: Icon(
+                                    Icons.dark_mode_rounded,
+                                    size: 18,
+                                  ),
                                 ),
                               ],
                               selected: {mode},
