@@ -1,9 +1,12 @@
-name: Build Android APK
+name: Build & Release Android APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -31,15 +34,22 @@ jobs:
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - name: Build Release APK (arm64-v8a)
-        run: flutter build apk --release --target-platform android-arm64
+      - name: Build Release APK (arm64-v8a only)
+        run: flutter build apk --release --target-platform android-arm64 --split-debug-info=build/debug-info
 
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/SAP-Video-Downloader-v1.0.0-arm64.apk
+      - name: Prepare Release APK & Check Size
+        run: |
+          APK_OUT="build/app/outputs/flutter-apk/SAP-Video-Downloader-v1.0.${{ github.run_number }}-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK_OUT"
+          ls -lh "$APK_OUT"
+          echo "=== Included Native ABIs ==="
+          unzip -l "$APK_OUT" | grep "lib/" | awk '{print $4}' | cut -d/ -f1,2 | sort -u
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: SAP-Video-Downloader-arm64-APK
-          path: build/app/outputs/flutter-apk/SAP-Video-Downloader-v1.0.0-arm64.apk
-          retention-days: 30
+          tag_name: v1.0.${{ github.run_number }}
+          name: SAP Video Downloader v1.0.${{ github.run_number }}
+          make_latest: true
+          generate_release_notes: true
+          files: build/app/outputs/flutter-apk/SAP-Video-Downloader-v1.0.${{ github.run_number }}-arm64.apk

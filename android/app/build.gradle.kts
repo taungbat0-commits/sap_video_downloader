@@ -8,6 +8,10 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            excludes.add("lib/armeabi-v7a/**")
+            excludes.add("lib/armeabi/**")
+            excludes.add("lib/x86/**")
+            excludes.add("lib/x86_64/**")
         }
     }
     namespace = "com.ngashein.dl"
