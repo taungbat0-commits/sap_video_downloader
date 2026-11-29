@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sap_video_downloader/core/theme/theme_controller.dart';
+import 'package:sap_video_downloader/core/utils/permission_service.dart';
 import 'package:sap_video_downloader/data/models/media_info.dart';
 import 'package:sap_video_downloader/data/services/download_manager.dart';
 import 'package:sap_video_downloader/data/services/history_controller.dart';
@@ -39,6 +40,26 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _handleDownloadRequest(MediaInfo info, MediaFormat format) async {
+    final perm = await PermissionService.ensureStoragePermission();
+    if (!mounted) return;
+
+    if (perm != StoragePermissionResult.granted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Storage permission is required to save downloads.',
+          ),
+          action: perm == StoragePermissionResult.permanentlyDenied
+              ? SnackBarAction(
+                  label: 'Settings',
+                  onPressed: PermissionService.openSettings,
+                )
+              : null,
+        ),
+      );
+      return;
+    }
+
     await _downloadManager.enqueue(info, format);
     if (!mounted) return;
     await Navigator.of(context).maybePop();

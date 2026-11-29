@@ -147,6 +147,15 @@ class YtDlpChannel {
     return SavedFileResult.fromMap(result);
   }
 
+  static Future<int> getAndroidSdkInt() async {
+    try {
+      final sdk = await _channel.invokeMethod<int>('getSdkInt');
+      return sdk ?? 29;
+    } catch (_) {
+      return 29;
+    }
+  }
+
   static Future<String> getTempDir() async {
     final dir = await _channel.invokeMethod<String>('getTempDir');
     if (dir == null || dir.isEmpty) {

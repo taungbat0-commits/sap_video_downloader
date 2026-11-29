@@ -70,6 +70,9 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 val isAudio = call.argument<Boolean>("isAudio") ?: false
                 saveToPublicStorage(sourcePath, title, ext, isAudio, result)
             }
+            "getSdkInt" -> {
+                result.success(android.os.Build.VERSION.SDK_INT)
+            }
             "getTempDir" -> {
                 val dir = File(appContext.cacheDir, "sap_downloads").apply { mkdirs() }
                 result.success(dir.absolutePath)
