@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:sap_video_downloader/core/theme/theme_controller.dart';
 import 'package:sap_video_downloader/data/models/media_info.dart';
 import 'package:sap_video_downloader/data/services/download_manager.dart';
+import 'package:sap_video_downloader/data/services/history_controller.dart';
 import 'package:sap_video_downloader/ui/screens/downloads_screen.dart';
+import 'package:sap_video_downloader/ui/screens/history_screen.dart';
 import 'package:sap_video_downloader/ui/screens/home_screen.dart';
 import 'package:sap_video_downloader/ui/screens/settings_screen.dart';
-import 'package:sap_video_downloader/ui/widgets/app_header.dart';
 
 class MainShell extends StatefulWidget {
   final ThemeController themeController;
@@ -17,18 +18,23 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  late final HistoryController _historyController;
   late final DownloadManager _downloadManager;
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
-    _downloadManager = DownloadManager();
+    _historyController = HistoryController()..load();
+    _downloadManager = DownloadManager(
+      onTaskCompleted: _historyController.addFromTask,
+    );
   }
 
   @override
   void dispose() {
     _downloadManager.dispose();
+    _historyController.dispose();
     super.dispose();
   }
 
@@ -48,11 +54,7 @@ class _MainShellState extends State<MainShell> {
     final screens = [
       HomeScreen(onDownloadRequested: _handleDownloadRequest),
       DownloadsScreen(downloadManager: _downloadManager),
-      const _PlaceholderTab(
-        title: 'History',
-        subtitle: 'Saved videos and audio files',
-        icon: Icons.history_rounded,
-      ),
+      HistoryScreen(historyController: _historyController),
       SettingsScreen(themeController: widget.themeController),
     ];
 
@@ -98,36 +100,6 @@ class _MainShellState extends State<MainShell> {
           );
         },
       ),
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  const _PlaceholderTab({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        AppHeader(title: title, subtitle: subtitle),
-        Expanded(
-          child: Center(
-            child: Icon(
-              icon,
-              size: 64,
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
