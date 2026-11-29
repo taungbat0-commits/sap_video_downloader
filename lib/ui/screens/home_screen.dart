@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sap_video_downloader/core/theme/app_theme.dart';
+import 'package:sap_video_downloader/core/utils/platform_detector.dart';
+import 'package:sap_video_downloader/data/models/platform_info.dart';
 import 'package:sap_video_downloader/ui/widgets/app_header.dart';
 import 'package:sap_video_downloader/ui/widgets/gradient_button.dart';
 
@@ -13,11 +15,11 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final TextEditingController _urlController = TextEditingController();
-  final RegExp _urlRegex = RegExp(r'https?://[^\s]+', caseSensitive: false);
 
   String? _clipboardUrl;
   String? _dismissedUrl;
   String? _errorText;
+  PlatformInfo? _detectedPlatform;
   bool _isAnalyzing = false;
 
   @override
@@ -41,16 +43,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  String? _extractFirstUrl(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return null;
-    final match = _urlRegex.firstMatch(raw.trim());
-    return match?.group(0);
+  void _updateDetection(String raw) {
+    if (raw.trim().isEmpty) {
+      _detectedPlatform = null;
+      return;
+    }
+    final info = PlatformDetector.detect(raw);
+    _detectedPlatform = info.isSupported ? info : null;
   }
 
   Future<void> _checkClipboard() async {
     try {
       final data = await Clipboard.getData(Clipboard.kTextPlain);
-      final found = _extractFirstUrl(data?.text);
+      final found = PlatformDetector.extractUrl(data?.text ?? '');
       if (!mounted) return;
 
       final currentInput = _urlController.text.trim();
@@ -66,13 +71,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _pasteFromClipboard() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final found = _extractFirstUrl(data?.text);
+    final raw = data?.text ?? '';
+    final found = PlatformDetector.extractUrl(raw);
     if (!mounted) return;
 
     if (found != null) {
       _applyUrl(found);
-    } else if (data?.text != null && data!.text!.trim().isNotEmpty) {
-      _applyUrl(data.text!.trim());
+    } else if (raw.trim().isNotEmpty) {
+      _applyUrl(raw.trim());
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Clipboard is empty')),
@@ -88,39 +94,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
       _clipboardUrl = null;
       _errorText = null;
+      _updateDetection(url);
     });
   }
 
   void _clearUrl() {
     setState(() {
       _urlController.clear();
+      _detectedPlatform = null;
       _errorText = null;
     });
   }
 
   Future<void> _onAnalyzePressed() async {
     FocusScope.of(context).unfocus();
-    final extracted = _extractFirstUrl(_urlController.text);
+    final info = PlatformDetector.detect(_urlController.text);
 
-    if (extracted == null) {
+    if (!info.isSupported) {
       setState(() {
+        _detectedPlatform = null;
         _errorText = 'Please enter a valid http:// or https:// video URL';
       });
       return;
     }
 
     setState(() {
-      _urlController.text = extracted;
+      _urlController.text = info.normalizedUrl;
+      _detectedPlatform = info;
       _errorText = null;
       _isAnalyzing = true;
     });
 
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(const Duration(milliseconds: 250));
     if (!mounted) return;
 
     setState(() => _isAnalyzing = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('URL ready: $extracted')),
+      SnackBar(content: Text('Detected ${info.name}: ${info.normalizedUrl}')),
     );
   }
 
@@ -159,12 +169,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Video Link',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      Row(
+                        children: [
+                          const Text(
+                            'Video Link',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Spacer(),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: _detectedPlatform == null
+                                ? const SizedBox.shrink()
+                                : _DetectedBadge(info: _detectedPlatform!),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -172,19 +193,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         keyboardType: TextInputType.url,
                         textInputAction: TextInputAction.go,
                         onSubmitted: (_) => _onAnalyzePressed(),
-                        onChanged: (_) {
-                          if (_errorText != null) {
-                            setState(() => _errorText = null);
-                          } else {
-                            setState(() {});
-                          }
+                        onChanged: (value) {
+                          setState(() {
+                            _errorText = null;
+                            _updateDetection(value);
+                          });
                         },
                         decoration: InputDecoration(
                           hintText: 'https://...',
                           errorText: _errorText,
                           prefixIcon: Icon(
-                            Icons.link_rounded,
-                            color: colorScheme.primary,
+                            _detectedPlatform?.icon ?? Icons.link_rounded,
+                            color: _detectedPlatform?.color ?? colorScheme.primary,
                           ),
                           suffixIcon: _urlController.text.isNotEmpty
                               ? IconButton(
@@ -280,6 +300,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DetectedBadge extends StatelessWidget {
+  final PlatformInfo info;
+
+  const _DetectedBadge({required this.info});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: ValueKey(info.platform),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: info.color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: info.color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(info.icon, size: 14, color: info.color),
+          const SizedBox(width: 5),
+          Text(
+            info.name,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: info.color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
