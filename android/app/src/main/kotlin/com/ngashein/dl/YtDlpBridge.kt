@@ -236,7 +236,8 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                     addOption("--retries", "3")
                     addOption("--fragment-retries", "3")
                     addOption("--socket-timeout", "20")
-                    addOption("--concurrent-fragments", "4")
+                    addOption("--concurrent-fragments", "8")
+                    addOption("--http-chunk-size", "10M")
                     addOption("-o", outTemplate)
 
 

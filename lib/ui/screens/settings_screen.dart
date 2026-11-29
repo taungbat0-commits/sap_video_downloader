@@ -1,8 +1,9 @@
-import 'package:sap_video_downloader/ui/widgets/engine_settings_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sap_video_downloader/core/theme/theme_controller.dart';
 import 'package:sap_video_downloader/data/services/ytdlp_channel.dart';
 import 'package:sap_video_downloader/ui/widgets/app_header.dart';
+import 'package:sap_video_downloader/ui/widgets/engine_settings_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   final ThemeController themeController;
@@ -37,6 +38,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return 'yt-dlp ${s.version} • $ff';
   }
 
+  Future<void> _copyTelegram(BuildContext context) async {
+    await Clipboard.setData(const ClipboardData(text: '@ngashein528'));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Copied @ngashein528 to clipboard'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -49,8 +61,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-      const EngineSettingsCard(),
-      const SizedBox(height: 12),
+              const EngineSettingsCard(),
+              const SizedBox(height: 12),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -126,8 +138,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const Divider(height: 1),
                     const ListTile(
                       leading: Icon(Icons.info_outline_rounded),
-                      title: Text('SAP Downloader'),
+                      title: Text('ShweDL'),
                       subtitle: Text('v1.0.0 • Standalone Engine'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      child: Text(
+                        'Developer Info',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const ListTile(
+                      leading: Icon(Icons.person_rounded),
+                      title: Text('Developer'),
+                      subtitle: Text('NgaShein'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.send_rounded),
+                      title: const Text('Telegram'),
+                      subtitle: const Text('@ngashein528'),
+                      trailing: IconButton(
+                        tooltip: 'Copy username',
+                        icon: const Icon(Icons.copy_rounded, size: 20),
+                        onPressed: () => _copyTelegram(context),
+                      ),
+                      onTap: () => _copyTelegram(context),
                     ),
                   ],
                 ),
