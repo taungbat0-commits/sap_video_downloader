@@ -117,14 +117,14 @@ class _DownloadTaskCard extends StatelessWidget {
       case DownloadStatus.queued:
         return 'Queued...';
       case DownloadStatus.downloading:
-        if (task.progress >= 0) {
+        if (task.progress > 0) {
           final pct = (task.progress * 100).toStringAsFixed(0);
           final eta = (task.etaSeconds != null && task.etaSeconds! > 0)
               ? ' • ${task.etaSeconds}s left'
               : '';
           return 'Downloading $pct%$eta';
         }
-        return 'Downloading...';
+        return task.statusDetail ?? 'Connecting...';
       case DownloadStatus.paused:
         final pct = task.progress >= 0
             ? ' ${(task.progress * 100).toStringAsFixed(0)}%'
@@ -164,7 +164,7 @@ class _DownloadTaskCard extends StatelessWidget {
     final showProgressBar = task.isActive || task.status == DownloadStatus.paused;
     final double? barValue = (task.status == DownloadStatus.merging ||
             task.status == DownloadStatus.queued ||
-            task.progress < 0)
+            task.progress <= 0)
         ? null
         : task.progress.clamp(0.0, 1.0);
 

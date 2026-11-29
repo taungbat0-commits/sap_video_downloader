@@ -110,8 +110,10 @@ class YtDlpEngine implements ExtractionEngine {
           : rawSize;
 
       final selector = hasAudio
-          ? formatId
-          : (bestAudioId != null ? '$formatId+$bestAudioId' : formatId);
+          ? '$formatId/best[height<=$height]/best'
+          : (bestAudioId != null
+              ? '$formatId+$bestAudioId/bestvideo[height<=$height]+bestaudio/best[height<=$height]/best'
+              : '$formatId/best[height<=$height]/best');
 
       final candidate = MediaFormat(
         formatId: formatId,
@@ -145,7 +147,7 @@ class YtDlpEngine implements ExtractionEngine {
           isAudioOnly: true,
           fileSizeBytes: bestAudioSize,
           directUrl: bestAudio['url']?.toString(),
-          ytDlpFormatSelector: bestAudioId,
+          ytDlpFormatSelector: '$bestAudioId/bestaudio/best',
           requiresFfmpeg: true,
           engineName: name,
           headers: _readHeaders(bestAudio['http_headers']),

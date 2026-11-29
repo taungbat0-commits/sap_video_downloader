@@ -54,6 +54,7 @@ class DownloadTask {
   String? tempFilePath;
   String? savedUri;
   String? displayPath;
+  String? statusDetail;
   String? errorMessage;
 
   DownloadTask({
@@ -78,11 +79,15 @@ class DownloadTask {
     this.tempFilePath,
     this.savedUri,
     this.displayPath,
+    this.statusDetail,
     this.errorMessage,
   });
 
   bool get supportsPauseResume =>
-      directUrl != null && directUrl!.isNotEmpty && !requiresFfmpeg;
+      directUrl != null &&
+      directUrl!.isNotEmpty &&
+      !requiresFfmpeg &&
+      (ytDlpFormatSelector == null || ytDlpFormatSelector!.isEmpty);
 
   bool get isActive =>
       status == DownloadStatus.queued ||

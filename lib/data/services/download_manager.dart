@@ -90,6 +90,13 @@ class DownloadManager extends ChangeNotifier {
             const Duration(seconds: 25),
           );
 
+      if (response.statusCode == 403 || response.statusCode == 401) {
+        client.close();
+        _httpClients.remove(task.id);
+        client = null;
+        await _runYtDlpDownload(task);
+        return;
+      }
       if (response.statusCode != 200 && response.statusCode != 206) {
         throw HttpException('Server returned HTTP ${response.statusCode}');
       }
@@ -188,7 +195,8 @@ class DownloadManager extends ChangeNotifier {
 
   Future<void> _runYtDlpDownload(DownloadTask task) async {
     task.status = DownloadStatus.downloading;
-    task.progress = 0.0;
+    task.progress = -1.0;
+    task.statusDetail = 'Connecting to source...';
     task.errorMessage = null;
     notifyListeners();
 
@@ -242,9 +250,17 @@ class DownloadManager extends ChangeNotifier {
         lowerLine.contains('[extractaudio]') ||
         lowerLine.contains('merging formats')) {
       task.status = DownloadStatus.merging;
-    } else if (event.progressPercent >= 0) {
+      task.statusDetail = 'Merging audio & video...';
+    } else if (event.progressPercent > 0) {
       task.status = DownloadStatus.downloading;
       task.progress = (event.progressPercent / 100.0).clamp(0.0, 1.0);
+      task.statusDetail = null;
+      if (task.totalBytes != null && task.totalBytes! > 0) {
+        task.downloadedBytes = (task.totalBytes! * task.progress).round();
+      }
+    } else if (event.line.trim().isNotEmpty) {
+      final clean = event.line.trim();
+      task.statusDetail = clean.length > 48 ? '${clean.substring(0, 48)}...' : clean;
     }
 
     if (event.etaSeconds >= 0) {
@@ -317,7 +333,12 @@ class DownloadManager extends ChangeNotifier {
     if (msg.contains('SocketException') || msg.contains('TimeoutException')) {
       return 'Network interrupted. Tap retry when back online.';
     }
-    return msg.replaceFirst('Exception: ', '').split('\n').last.trim();
+    return msg
+        .replaceFirst('HttpException: ', '')
+        .replaceFirst('Exception: ', '')
+        .split('\n')
+        .last
+        .trim();
   }
 
   @override

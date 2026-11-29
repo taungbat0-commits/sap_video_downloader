@@ -153,6 +153,8 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                     addOption("--dump-single-json")
                     addOption("--no-playlist")
                     addOption("--no-warnings")
+                    addOption("--force-ipv4")
+                    addOption("--socket-timeout", "20")
                     addOption("--skip-download")
                 }
                 val response = YoutubeDL.getInstance().execute(req, processId, null)
@@ -180,6 +182,13 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 val req = YoutubeDLRequest(url).apply {
                     addOption("--no-playlist")
                     addOption("--no-warnings")
+                    addOption("--newline")
+                    addOption("--force-ipv4")
+                    addOption("--no-mtime")
+                    addOption("--retries", "3")
+                    addOption("--fragment-retries", "3")
+                    addOption("--socket-timeout", "20")
+                    addOption("--concurrent-fragments", "4")
                     addOption("-o", outTemplate)
                     if (formatSelector.isNotBlank()) {
                         addOption("-f", formatSelector)
