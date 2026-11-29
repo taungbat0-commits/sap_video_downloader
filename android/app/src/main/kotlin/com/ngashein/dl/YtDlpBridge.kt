@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -29,8 +28,6 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
     @Volatile
     private var ffmpegReady = false
 
-    @Volatile
-    private var aria2cReady = false
 
     @Volatile
     private var progressSink: EventChannel.EventSink? = null
@@ -65,12 +62,11 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                 val title = call.argument<String>("title") ?: "video"
                 val ext = call.argument<String>("ext") ?: "mp4"
                 val isAudioOnly = call.argument<Boolean>("isAudioOnly") ?: false
-                val useAria2c = call.argument<Boolean>("useAria2c") ?: true
                 val processId = call.argument<String>("processId") ?: "dl_${System.currentTimeMillis()}"
                 if (url.isBlank()) {
                     result.error("INVALID_URL", "URL is required", null)
                 } else {
-                    downloadMedia(url, formatSelector, title, ext, isAudioOnly, useAria2c, processId, result)
+                    downloadMedia(url, formatSelector, title, ext, isAudioOnly, processId, result)
                 }
             }
             "saveToPublicStorage" -> {
@@ -129,12 +125,6 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
             } catch (_: Throwable) {
                 false
             }
-            aria2cReady = try {
-                Aria2c.getInstance().init(appContext)
-                true
-            } catch (_: Throwable) {
-                false
-            }
             isInitialized = true
         }
     }
@@ -156,7 +146,6 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                     mapOf(
                         "initialized" to true,
                         "ffmpegReady" to ffmpegReady,
-                        "aria2cReady" to aria2cReady,
                         "version" to ver
                     )
                 )
@@ -204,7 +193,9 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
         executor.execute {
             try {
                 ensureInitialized()
+                val isYt = url.contains("youtube.com", true) || url.contains("youtu.be", true)
                 val req = YoutubeDLRequest(url).apply {
+                    if (isYt) addOption("--extractor-args", "youtube:player_client=android_vr,tv,web_safari")
                     addOption("--dump-single-json")
                     addOption("--no-playlist")
                     addOption("--no-warnings")
@@ -230,7 +221,6 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
         title: String,
         ext: String,
         isAudioOnly: Boolean,
-        useAria2c: Boolean,
         processId: String,
         result: MethodChannel.Result
     ) {
@@ -239,7 +229,9 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
             try {
                 ensureInitialized()
                 val outTemplate = File(workDir, "media.%(ext)s").absolutePath
+                val isYt = url.contains("youtube.com", true) || url.contains("youtu.be", true)
                 val req = YoutubeDLRequest(url).apply {
+                    if (isYt) addOption("--extractor-args", "youtube:player_client=android_vr,tv,web_safari")
                     addOption("--no-playlist")
                     addOption("--no-warnings")
                     addOption("--newline")
@@ -251,14 +243,6 @@ class YtDlpBridge(private val appContext: Context) : EventChannel.StreamHandler 
                     addOption("--concurrent-fragments", "4")
                     addOption("-o", outTemplate)
 
-                    if (useAria2c && aria2cReady) {
-                        addOption("--downloader", "libaria2c.so")
-                        addOption("--downloader", "dash,m3u8:native")
-                        addOption(
-                            "--downloader-args",
-                            "aria2c:--summary-interval=1 -x 8 -s 8 -k 1M --file-allocation=none"
-                        )
-                    }
 
                     if (formatSelector.isNotBlank()) {
                         addOption("-f", formatSelector)

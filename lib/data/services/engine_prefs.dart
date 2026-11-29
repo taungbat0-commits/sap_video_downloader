@@ -2,16 +2,11 @@ import 'package:sap_video_downloader/data/services/ytdlp_channel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class EnginePrefs {
-  static const _kAria2c = 'engine_use_aria2c';
   static const _kAuto = 'engine_auto_update';
   static const _kChan = 'engine_update_channel';
   static const _kLast = 'engine_last_update_ms';
   static bool _busy = false;
 
-  static Future<bool> getUseAria2c() async =>
-      (await SharedPreferences.getInstance()).getBool(_kAria2c) ?? true;
-  static Future<void> setUseAria2c(bool v) async =>
-      (await SharedPreferences.getInstance()).setBool(_kAria2c, v);
 
   static Future<bool> getAutoUpdate() async =>
       (await SharedPreferences.getInstance()).getBool(_kAuto) ?? true;

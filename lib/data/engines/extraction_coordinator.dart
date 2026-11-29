@@ -1,3 +1,4 @@
+import 'package:sap_video_downloader/data/engines/tikwm_engine.dart';
 import 'package:sap_video_downloader/data/engines/direct_media_engine.dart';
 import 'package:sap_video_downloader/data/engines/extraction_engine.dart';
 import 'package:sap_video_downloader/data/engines/hls_dash_engine.dart';
@@ -12,6 +13,7 @@ class ExtractionCoordinator {
   ExtractionCoordinator({List<ExtractionEngine>? engines})
       : _engines = engines ??
             [
+              TikWmEngine(),
               YtDlpEngine(),
               OfficialApiEngine(),
               DirectMediaEngine(),

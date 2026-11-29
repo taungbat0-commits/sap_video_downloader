@@ -4,14 +4,12 @@ import 'package:sap_video_downloader/data/models/download_task.dart';
 class EngineStatus {
   final bool initialized;
   final bool ffmpegReady;
-  final bool aria2cReady;
   final String version;
   final String? error;
 
   const EngineStatus({
     required this.initialized,
     required this.ffmpegReady,
-    this.aria2cReady = false,
     required this.version,
     this.error,
   });
@@ -84,7 +82,6 @@ class YtDlpChannel {
       return EngineStatus(
         initialized: raw['initialized'] == true,
         ffmpegReady: raw['ffmpegReady'] == true,
-        aria2cReady: raw['aria2cReady'] == true,
         version: (raw['version'] ?? '').toString(),
       );
     } on PlatformException catch (e) {
@@ -137,7 +134,6 @@ class YtDlpChannel {
     required String ext,
     required bool isAudioOnly,
     required String processId,
-    bool useAria2c = true,
   }) async {
     final dynamic raw = await _channel.invokeMethod(
       'downloadMedia',
@@ -147,7 +143,6 @@ class YtDlpChannel {
         'title': title,
         'ext': ext,
         'isAudioOnly': isAudioOnly,
-        'useAria2c': useAria2c,
         'processId': processId,
       },
     );

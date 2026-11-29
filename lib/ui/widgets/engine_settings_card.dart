@@ -12,7 +12,6 @@ class EngineSettingsCard extends StatefulWidget {
 class _EngineSettingsCardState extends State<EngineSettingsCard> {
   EngineStatus? _status;
   bool _loading = true;
-  bool _useAria2c = true;
   bool _autoUpdate = true;
   String _channel = 'nightly';
   DateTime? _lastUpdated;
@@ -25,14 +24,12 @@ class _EngineSettingsCardState extends State<EngineSettingsCard> {
   }
 
   Future<void> _load() async {
-    final aria = await EnginePrefs.getUseAria2c();
     final auto = await EnginePrefs.getAutoUpdate();
     final chan = await EnginePrefs.getUpdateChannel();
     final last = await EnginePrefs.getLastUpdatedAt();
     final st = await YtDlpChannel.initEngine();
     if (!mounted) return;
     setState(() {
-      _useAria2c = aria;
       _autoUpdate = auto;
       _channel = chan;
       _lastUpdated = last;
@@ -103,20 +100,9 @@ class _EngineSettingsCardState extends State<EngineSettingsCard> {
                 children: [
                   _pill(st?.initialized == true ? 'yt-dlp ${st!.version}' : 'yt-dlp Error', st?.initialized == true),
                   _pill(st?.ffmpegReady == true ? 'FFmpeg Ready' : 'FFmpeg Off', st?.ffmpegReady == true),
-                  _pill(st?.aria2cReady == true ? 'aria2c Ready' : 'aria2c Off', st?.aria2cReady == true),
                 ],
               ),
             const Divider(height: 22),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Turbo Download (aria2c)'),
-              subtitle: const Text('8x multi-connection speed boost'),
-              value: _useAria2c,
-              onChanged: (v) async {
-                setState(() => _useAria2c = v);
-                await EnginePrefs.setUseAria2c(v);
-              },
-            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Auto-Update yt-dlp (24h)'),
