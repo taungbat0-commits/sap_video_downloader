@@ -294,13 +294,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ],
               const SizedBox(height: 16),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _urlController,
+                builder: (_, v, __) => VpnNoticeBanner(url: v.text),
+              ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4),
-                child: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _urlController,
-          builder: (_, v, __) => VpnNoticeBanner(url: v.text),
-        ),
-        Text(
+                child: Text(
                   'Supported Sources',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
